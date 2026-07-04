@@ -1,0 +1,65 @@
+schema_version: 1
+
+module:
+  name: nsx-physiokit
+  type: runtime
+  version: "0.1.0"
+
+support:
+  ambiqsuite: true
+  zephyr: false
+
+summary: Physiologic signal-processing primitives for ECG, PPG, respiration, IMU, and HRV workflows.
+
+capabilities:
+  - biosignals
+  - signal_processing
+  - ecg
+  - ppg
+  - respiration
+  - hrv
+
+use_cases:
+  - wearable-vitals prototyping
+  - physiologic feature extraction
+  - embedded signal preprocessing
+  - heart-rate and respiration analytics
+
+agent_keywords:
+  - physiokit
+  - biosignal
+  - ecg
+  - ppg
+  - hrv
+  - respiration
+  - imu
+
+build:
+  cmake:
+    package: nsx_physiokit
+    targets:
+      - nsx::physiokit
+
+depends:
+  required:
+    - helia-dsp
+  optional: []
+
+compatibility:
+  boards:
+    - "*"
+  socs:
+    - apollo3
+    - apollo3p
+    - apollo4l
+    - apollo4p
+    - apollo5b
+    - apollo330P
+    - apollo510
+    - apollo510b
+    - apollo510L
+    - atomiq110
+  toolchains:
+    - arm-none-eabi-gcc
+    - armclang
+    - atfe
