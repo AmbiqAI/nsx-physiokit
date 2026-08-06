@@ -96,5 +96,11 @@ pk_hrv_compute_time_metrics_from_rr_intervals(uint32_t *rrIntervals, uint32_t nu
 
 uint32_t
 pk_hrv_compute_freq_metrics_from_rr_intervals(uint32_t *rrIntervals, uint32_t numPeaks, uint8_t *mask, hrv_fd_metrics_t *metrics){
+    // Not implemented in v0.1.0. The declared contract is to perform no work,
+    // leave *metrics untouched, and return 1. See docs/api-status.md.
+    (void)rrIntervals;
+    (void)numPeaks;
+    (void)mask;
+    (void)metrics;
     return 1;
 }

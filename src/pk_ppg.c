@@ -147,6 +147,8 @@ pk_ppg_compute_spo2_in_time_f32(float32_t *ppg1, float32_t *ppg2, float32_t ppg1
 {
     float32_t ppg1Dc, ppg2Dc, ppg1Ac, ppg2Ac, spo2;
 
+    (void)sampleRate;
+
     // Compute DC via mean
     ppg1Dc = ppg1Mean;
     ppg2Dc = ppg2Mean;
