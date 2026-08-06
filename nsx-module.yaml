@@ -9,6 +9,14 @@ support:
   ambiqsuite: true
   zephyr: false
 
+license:
+  type: BSD-3-Clause
+  note: >-
+    The pk_* sources and public headers in this repository are Ambiq-authored
+    and distributed under the repository LICENSE. CMSIS-DSP is consumed through
+    the helia-dsp module and is not vendored here; it keeps its own Arm license
+    and notices. Lineage is recorded in PROVENANCE.md.
+
 summary: Physiologic signal-processing primitives for ECG, PPG, respiration, IMU, and HRV workflows.
 
 capabilities:
@@ -44,6 +52,8 @@ depends:
   required:
     - helia-dsp
   optional: []
+
+phase: "Release-qualified v0.1.0 foundation: warning-clean GCC/Armclang compile and symbol checks against helia-dsp v1.0.0; four declared entry points are documented as not implemented (see docs/api-status.md); no on-target runtime qualification has been performed."
 
 compatibility:
   boards:
