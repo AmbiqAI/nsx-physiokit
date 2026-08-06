@@ -97,12 +97,15 @@ pk_ecg_compute_heart_rate_from_rr_intervals(uint32_t *rrIntervals, uint32_t *mas
 /**
  * @brief Derive respiratory rate from ECG signal
  *
+ * @note Not implemented in v0.1.0. This entry point performs no work, leaves
+ *       *respRate untouched, and returns 1. See docs/api-status.md.
+ *
  * @param peaks Array of peak indices
  * @param rrIntervals Array of RR intervals
  * @param numPeaks Number of peaks
  * @param sampleRate Sample rate in Hz
  * @param respRate Respiratory rate in BPM
- * @return uint32_t Result code
+ * @return uint32_t Always 1 in v0.1.0 (not implemented)
  */
 uint32_t
 pk_ecg_derive_respiratory_rate(uint32_t *peaks, uint32_t *rrIntervals, uint32_t numPeaks, uint32_t sampleRate, float32_t *respRate);
