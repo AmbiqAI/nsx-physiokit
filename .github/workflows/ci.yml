@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-contracts:
+    name: Host release-foundation contracts
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout v4.3.1 (releases/v4), pinned to an immutable commit.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Run release-foundation contract tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+  compile-symbol-smoke:
+    name: Compile and symbol smoke (${{ matrix.toolchain }})
+    # Requires the helia-dsp and CMSIS Core include roots, which live in
+    # private repositories. Enable by setting the repository variable
+    # NSX_PHYSIOKIT_COMPILE_SMOKE to 'true' on a runner that has them, plus the
+    # NSX_PHYSIOKIT_DSP_INCLUDE and NSX_PHYSIOKIT_CMSIS_INCLUDE variables.
+    if: ${{ vars.NSX_PHYSIOKIT_COMPILE_SMOKE == 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: [host, arm-none-eabi-gcc, armclang, atfe]
+    runs-on: ubuntu-latest
+    env:
+      NSX_PHYSIOKIT_DSP_INCLUDE: ${{ vars.NSX_PHYSIOKIT_DSP_INCLUDE }}
+      NSX_PHYSIOKIT_CMSIS_INCLUDE: ${{ vars.NSX_PHYSIOKIT_CMSIS_INCLUDE }}
+      ATFE_ROOT: ${{ vars.ATFE_ROOT }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Require the dependency include roots
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "${NSX_PHYSIOKIT_DSP_INCLUDE:-}" || {
+            echo "Set NSX_PHYSIOKIT_DSP_INCLUDE to the helia-dsp Include directory." >&2
+            exit 1
+          }
+          test -n "${NSX_PHYSIOKIT_CMSIS_INCLUDE:-}" || {
+            echo "Set NSX_PHYSIOKIT_CMSIS_INCLUDE to the CMSIS Core Include directory." >&2
+            exit 1
+          }
+          test -f "$NSX_PHYSIOKIT_DSP_INCLUDE/arm_math.h"
+          test -f "$NSX_PHYSIOKIT_CMSIS_INCLUDE/cmsis_compiler.h"
+      - name: Compile all sources and verify the exported symbol surface
+        shell: bash
+        run: tests/compile_symbol_smoke.sh "${{ matrix.toolchain }}"
+
+  cmake-semantics:
+    name: CMake standalone and nested semantics
+    if: ${{ vars.NSX_PHYSIOKIT_COMPILE_SMOKE == 'true' }}
+    runs-on: ubuntu-latest
+    env:
+      NSX_PHYSIOKIT_DSP_INCLUDE: ${{ vars.NSX_PHYSIOKIT_DSP_INCLUDE }}
+      NSX_PHYSIOKIT_CMSIS_INCLUDE: ${{ vars.NSX_PHYSIOKIT_CMSIS_INCLUDE }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Verify standalone and nested CMake contracts
+        shell: bash
+        run: tests/cmake_semantics_check.sh
