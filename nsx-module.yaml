@@ -53,7 +53,7 @@ depends:
     - helia-dsp
   optional: []
 
-phase: "Release-qualified v0.1.0 foundation: warning-clean GCC/Armclang compile and symbol checks against helia-dsp v1.0.0; four declared entry points are documented as not implemented (see docs/api-status.md); no on-target runtime qualification has been performed."
+phase: "Release-qualified v0.1.0 foundation: warning-clean compile and exact public-symbol checks on host clang, arm-none-eabi-gcc, armclang, and atfe at Cortex-M55 against helia-dsp v1.0.0; four declared entry points are documented as not implemented (see docs/api-status.md); no on-target runtime qualification has been performed (see docs/compatibility.md)."
 
 compatibility:
   boards:
