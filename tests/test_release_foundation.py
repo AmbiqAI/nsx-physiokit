@@ -316,6 +316,23 @@ class TestHelperTests(unittest.TestCase):
                 self.assertTrue(source.is_file())
                 self.assertEqual(defined_functions().get(name), source.name)
 
+    def test_definition_scanner_ignores_literal_braces(self) -> None:
+        source = 'const char *message = "not a } definition";\nint real_api(void) { return 0; }'
+
+        stripped = public_api._strip_literals(source)
+
+        self.assertNotIn("}", stripped.splitlines()[0])
+        self.assertIn("int real_api(void) { return 0; }", stripped)
+
+    def test_definition_scanner_ignores_preprocessor_directives(self) -> None:
+        candidate = "#if FEATURE\nint hidden(void)\n#endif\nint real_api(void)"
+
+        stripped = public_api._strip_directives(candidate)
+
+        self.assertNotIn("#", stripped)
+        self.assertIn("int hidden(void)", stripped)
+        self.assertIn("int real_api(void)", stripped)
+
     def test_module_root_resolves_to_the_repository(self) -> None:
         self.assertTrue((public_api.ROOT / "nsx-module.yaml").is_file())
 
