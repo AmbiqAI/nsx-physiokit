@@ -14,15 +14,35 @@
 #include "pk_math.h"
 #include "pk_filter.h"
 
+#if defined(__GNUC__) || defined(__clang__)
+#define PK_MAYBE_UNUSED __attribute__((unused))
+#else
+#define PK_MAYBE_UNUSED
+#endif
+
 uint32_t
 pk_resample_signal_f32(float32_t *pSrc, float32_t *pResult, uint32_t blockSize, uint32_t upSample, uint32_t downSample)
 {
+    // Not implemented in v0.1.0. The declared contract is to perform no work,
+    // leave pResult untouched, and return 1. See docs/api-status.md.
+    (void)pSrc;
+    (void)pResult;
+    (void)blockSize;
+    (void)upSample;
+    (void)downSample;
     return 1;
 }
 
 uint32_t
 pk_resample_categorical_u32(uint32_t *pSrc, uint32_t *pResult, uint32_t blockSize, uint32_t upSample, uint32_t downSample)
 {
+    // Not implemented in v0.1.0. The declared contract is to perform no work,
+    // leave pResult untouched, and return 1. See docs/api-status.md.
+    (void)pSrc;
+    (void)pResult;
+    (void)blockSize;
+    (void)upSample;
+    (void)downSample;
     return 1;
 }
 
@@ -32,6 +52,7 @@ pk_linear_downsample_f32(float32_t *pSrc, uint32_t srcSize, uint32_t srcFs, floa
     float32_t xi, yl, yr;
     uint32_t xl, xr;
     float32_t ratio = ((float32_t)srcFs) / rstFs;
+    (void)srcSize;
     for (size_t i = 0; i < rstSize; i++)
     {
         xi = i * ratio;
@@ -44,7 +65,14 @@ pk_linear_downsample_f32(float32_t *pSrc, uint32_t srcSize, uint32_t srcFs, floa
     return 0;
 }
 
-uint32_t
+/**
+ * @brief Legacy Blackman coefficient generator retained from ns-physiokit.
+ *
+ * This helper was never declared in a public header. It is superseded by the
+ * declared pk_blackman_window_f32() and is kept with internal linkage so the
+ * module does not export an undeclared symbol.
+ */
+PK_MAYBE_UNUSED static uint32_t
 pk_blackman_coefs_f32(float32_t *coefs, uint32_t len)
 {
     for (size_t i = 0; i < len; i++)

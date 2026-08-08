@@ -92,7 +92,9 @@ pk_ecg_find_peaks_f32(ecg_peak_f32_t *ctx, float32_t *ecg, uint32_t ecgLen, uint
                 // Mark QRS complex region
                 if (mask != NULL)
                 {
-                    for (size_t j = m; j < n; j++)
+                    // m and n are both non-negative here, so the unsigned cast
+                    // is value-preserving and avoids a signed/unsigned compare.
+                    for (size_t j = (size_t)m; j < (size_t)n; j++)
                     {
                         mask[j] = 1;
                     }
@@ -156,10 +158,15 @@ pk_ecg_compute_heart_rate_from_rr_intervals(uint32_t *rrIntervals, uint32_t *mas
 uint32_t
 pk_ecg_derive_respiratory_rate(uint32_t *peaks, uint32_t *rrIntervals, uint32_t numPeaks, uint32_t sampleRate, float32_t *respRate)
 {
-    // Will need state to store FFT
-    // Interpolate (peaks, rri)
-    // Filter to respiratory band
-    // Compute FFT and compute power spectrum
-    // Find peak in power spectrum
+    // Not implemented in v0.1.0. The declared contract is to perform no work,
+    // leave *respRate untouched, and return 1. See docs/api-status.md.
+    // A future implementation needs FFT state to interpolate (peaks, rri),
+    // filter to the respiratory band, compute the power spectrum, and locate
+    // its dominant peak.
+    (void)peaks;
+    (void)rrIntervals;
+    (void)numPeaks;
+    (void)sampleRate;
+    (void)respRate;
     return 1;
 }

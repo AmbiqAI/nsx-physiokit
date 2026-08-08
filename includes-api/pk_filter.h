@@ -29,12 +29,15 @@ typedef struct
 /**
  * @brief Resample signal by upsampling followed by downsamping
  *
+ * @note Not implemented in v0.1.0. This entry point performs no work, leaves
+ *       pResult untouched, and returns 1. See docs/api-status.md.
+ *
  * @param pSrc Source signal
  * @param pResult Result signal
  * @param blockSize Block size
  * @param upSample Upsample factor
  * @param downSample Downsample factor
- * @return uint32_t
+ * @return uint32_t Always 1 in v0.1.0 (not implemented)
  */
 uint32_t
 pk_resample_signal_f32(float32_t *pSrc, float32_t *pResult, uint32_t blockSize, uint32_t upSample, uint32_t downSample);
@@ -42,12 +45,15 @@ pk_resample_signal_f32(float32_t *pSrc, float32_t *pResult, uint32_t blockSize, 
 /**
  * @brief Resample categorical signal by upsampling followed by downsamping
  *
+ * @note Not implemented in v0.1.0. This entry point performs no work, leaves
+ *       pResult untouched, and returns 1. See docs/api-status.md.
+ *
  * @param pSrc Source signal
  * @param pResult Result signal
  * @param blockSize Block size
  * @param upSample Upsample factor
  * @param downSample Downsample factor
- * @return uint32_t
+ * @return uint32_t Always 1 in v0.1.0 (not implemented)
  */
 uint32_t
 pk_resample_categorical_u32(uint32_t *pSrc, uint32_t *pResult, uint32_t blockSize, uint32_t upSample, uint32_t downSample);
@@ -56,7 +62,7 @@ pk_resample_categorical_u32(uint32_t *pSrc, uint32_t *pResult, uint32_t blockSiz
  * @brief Basic downsampling using linear interpolation
  *
  * @param pSrc Source signal
- * @param srcSize Source size
+ * @param srcSize Source size (unused; retained for API compatibility)
  * @param srcFs Source sample rate
  * @param pRst Result signal
  * @param rstSize Result size

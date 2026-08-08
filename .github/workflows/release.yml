@@ -1,0 +1,137 @@
+name: Immutable release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish, for example 0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  validate:
+    name: Validate exact main commit
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      sha: ${{ steps.release.outputs.sha }}
+    steps:
+      # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - name: Validate release metadata and version coherence
+        id: release
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+
+          version="$(tr -d '[:space:]' < version.txt)"
+          test "$version" = "$RELEASE_VERSION"
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+
+          # Every version surface must agree with version.txt.
+          test "$version" = "$(sed -n 's/^  version: "\(.*\)"/\1/p' nsx-module.yaml)"
+          grep -qF "project(nsx_physiokit VERSION ${version} LANGUAGES C)" CMakeLists.txt
+          grep -qF "## [${version}]" CHANGELOG.md
+
+          tag="v${version}"
+          if git ls-remote --exit-code origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "Refusing to retarget existing immutable tag ${tag}" >&2
+            exit 1
+          fi
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Run host contracts on the release commit
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Wait for successful CI on the exact commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_SHA: ${{ steps.release.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 60); do
+            runs="$(gh run list --workflow ci.yml --commit "$RELEASE_SHA" \
+              --json databaseId,event,headBranch,status,conclusion,headSha --limit 20)"
+            match="$(printf '%s' "$runs" | jq -c --arg sha "$RELEASE_SHA" \
+              '[.[] | select(.headSha == $sha and .event == "push" and
+                .headBranch == "main")] | first // {}')"
+            state="$(printf '%s' "$match" | jq -r \
+              'if .status == null then "missing" else "\(.status)|\(.conclusion)" end')"
+            case "$state" in
+              completed\|success)
+               run_id="$(printf '%s' "$match" | jq -r '.databaseId')"
+               jobs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100")"
+               required=(
+                 "Host release-foundation contracts"
+                 "Public CMSIS API compile and symbol smoke (host)"
+                 "Public CMSIS API compile and symbol smoke (arm-none-eabi-gcc)"
+                 "CMake standalone and nested semantics"
+               )
+               for name in "${required[@]}"; do
+                 count="$(printf '%s' "$jobs" | jq --arg name "$name" \
+                   '[.jobs[] | select(.name == $name and .conclusion == "success")] | length')"
+                 if [[ "$count" != "1" ]]; then
+                   echo "Required CI job did not pass for ${RELEASE_SHA}: ${name}" >&2
+                   exit 1
+                 fi
+               done
+               exit 0
+               ;;
+              completed\|*) echo "CI failed: $state" >&2; exit 1 ;;
+              *) echo "CI state ${state} (${attempt}/60)"; sleep 30 ;;
+            esac
+          done
+          echo "Timed out waiting for CI on ${RELEASE_SHA}" >&2
+          exit 1
+
+  publish:
+    name: Publish immutable annotated tag and archive
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+      - name: Create annotated tag
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+          RELEASE_SHA: ${{ needs.validate.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$RELEASE_TAG" -m "Release $RELEASE_TAG" "$RELEASE_SHA"
+          git push origin "$RELEASE_TAG"
+      - name: Create source archive and checksum
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="nsx-physiokit-${RELEASE_TAG#v}.tar.gz"
+          git archive --format=tar.gz \
+            --prefix="nsx-physiokit-${RELEASE_TAG#v}/" "$RELEASE_TAG" -o "$archive"
+          sha256sum "$archive" > "${archive}.sha256"
+      - name: Upload source archive
+        # softprops/action-gh-release v2.6.2, pinned to an immutable commit.
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
+        with:
+          tag_name: ${{ needs.validate.outputs.tag }}
+          files: |
+            nsx-physiokit-${{ inputs.version }}.tar.gz
+            nsx-physiokit-${{ inputs.version }}.tar.gz.sha256
+          generate_release_notes: false
+          body_path: RELEASE.md

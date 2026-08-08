@@ -64,11 +64,16 @@ pk_hrv_compute_time_metrics_from_rr_intervals(uint32_t *rrIntervals, uint32_t nu
 /**
  * @brief Compute frequency domain HRV metrics from RR intervals
  *
+ * @note Not implemented in v0.1.0. This entry point performs no work, leaves
+ *       *metrics untouched, and returns 1. hrv_fd_metrics_t is an empty
+ *       placeholder and its layout is not part of the v0.1.0 contract.
+ *       See docs/api-status.md.
+ *
  * @param rrIntervals
  * @param numPeaks
  * @param mask
  * @param metrics
- * @return uint32_t
+ * @return uint32_t Always 1 in v0.1.0 (not implemented)
  */
 uint32_t
 pk_hrv_compute_freq_metrics_from_rr_intervals(uint32_t *rrIntervals, uint32_t numPeaks, uint8_t *mask, hrv_fd_metrics_t *metrics);

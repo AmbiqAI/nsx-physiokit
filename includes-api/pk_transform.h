@@ -44,6 +44,18 @@ rescale_signal_f32(
     float32_t *pRst
 );
 
+/**
+ * @brief Compute the forward real FFT of a signal
+ *
+ * @param fftCtx Initialized CMSIS-DSP real FFT instance
+ * @param pSrc Source signal, at least fftCtx->fftLenRFFT samples
+ * @param pDst Destination spectrum, at least fftCtx->fftLenRFFT samples
+ * @param fftLen Unused; the transform length comes from fftCtx
+ * @return uint32_t Result code
+ */
+uint32_t
+pk_compute_fft_f32(arm_rfft_fast_instance_f32 *fftCtx, float32_t *pSrc, float32_t *pDst, uint32_t fftLen);
+
 #ifdef __cplusplus
 }
 #endif

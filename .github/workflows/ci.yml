@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  host-contracts:
+    name: Host release-foundation contracts
+    runs-on: ubuntu-latest
+    steps:
+      # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Run release-foundation contract tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+
+  compile-symbol-smoke:
+    name: Public CMSIS API compile and symbol smoke (${{ matrix.toolchain }})
+    strategy:
+      fail-fast: false
+      matrix:
+        toolchain: [host, arm-none-eabi-gcc]
+    runs-on: ubuntu-latest
+    env:
+      NSX_PHYSIOKIT_DSP_INCLUDE: ${{ github.workspace }}/.deps/CMSIS-DSP/Include
+      NSX_PHYSIOKIT_CMSIS_INCLUDE: ${{ github.workspace }}/.deps/CMSIS_6/CMSIS/Core/Include
+    steps:
+      # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - name: Checkout public CMSIS-DSP v1.17.0 API baseline
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ARM-software/CMSIS-DSP
+          ref: e366b0761557f07c759c9e238a44b3b10bb1914b
+          path: .deps/CMSIS-DSP
+          persist-credentials: false
+      - name: Checkout qualified CMSIS Core v6.2.0
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ARM-software/CMSIS_6
+          ref: 6f0a58d01aa9bd2feba212097f9afe7acd991d52
+          path: .deps/CMSIS_6
+          persist-credentials: false
+      - name: Install Arm GNU for the cross-compile variant
+        if: ${{ matrix.toolchain == 'arm-none-eabi-gcc' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi
+      - name: Verify dependency commits and include roots
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C .deps/CMSIS-DSP rev-parse HEAD)" = \
+            "e366b0761557f07c759c9e238a44b3b10bb1914b"
+          test "$(git -C .deps/CMSIS_6 rev-parse HEAD)" = \
+            "6f0a58d01aa9bd2feba212097f9afe7acd991d52"
+          test -f "$NSX_PHYSIOKIT_DSP_INCLUDE/arm_math.h"
+          test -f "$NSX_PHYSIOKIT_CMSIS_INCLUDE/cmsis_compiler.h"
+      - name: Compile all sources and verify the exported symbol surface
+        shell: bash
+        run: tests/compile_symbol_smoke.sh "${{ matrix.toolchain }}"
+
+  cmake-semantics:
+    name: CMake standalone and nested semantics
+    runs-on: ubuntu-latest
+    env:
+      NSX_PHYSIOKIT_DSP_INCLUDE: ${{ github.workspace }}/.deps/CMSIS-DSP/Include
+      NSX_PHYSIOKIT_CMSIS_INCLUDE: ${{ github.workspace }}/.deps/CMSIS_6/CMSIS/Core/Include
+      CFLAGS: -D__GNUC_PYTHON__
+    steps:
+      # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ARM-software/CMSIS-DSP
+          ref: e366b0761557f07c759c9e238a44b3b10bb1914b
+          path: .deps/CMSIS-DSP
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ARM-software/CMSIS_6
+          ref: 6f0a58d01aa9bd2feba212097f9afe7acd991d52
+          path: .deps/CMSIS_6
+          persist-credentials: false
+      - name: Verify standalone and nested CMake contracts
+        shell: bash
+        run: tests/cmake_semantics_check.sh
