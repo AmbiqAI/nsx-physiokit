@@ -138,7 +138,7 @@ if [ "$toolchain" = "host" ]; then
     # argument, so -Wunused-parameter is relaxed for that translation unit
     # only. The library objects above are still built with the full gate.
     "${cc[@]}" -std=c11 "${warning_flags[@]}" -Wno-unused-parameter \
-        "${include_flags[@]}" -DDISABLEFLOAT16 \
+        "${include_flags[@]}" "${compile_defines[@]}" \
         "$repo_root/tests/smoke/api_contract.c" "${objects[@]}" \
         -lm -o "$build_dir/api_contract"
     "$build_dir/api_contract"
