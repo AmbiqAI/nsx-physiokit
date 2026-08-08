@@ -20,7 +20,7 @@ jobs:
       tag: ${{ steps.release.outputs.tag }}
       sha: ${{ steps.release.outputs.sha }}
     steps:
-      # actions/checkout v4.3.1 (releases/v4), pinned to an immutable commit.
+      # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
@@ -61,13 +61,32 @@ jobs:
           set -euo pipefail
           for attempt in $(seq 1 60); do
             runs="$(gh run list --workflow ci.yml --commit "$RELEASE_SHA" \
-              --json event,headBranch,status,conclusion,headSha --limit 20)"
-            state="$(printf '%s' "$runs" | jq -r --arg sha "$RELEASE_SHA" \
+              --json databaseId,event,headBranch,status,conclusion,headSha --limit 20)"
+            match="$(printf '%s' "$runs" | jq -c --arg sha "$RELEASE_SHA" \
               '[.[] | select(.headSha == $sha and .event == "push" and
-                .headBranch == "main")] | first |
-               if . == null then "missing" else "\(.status)|\(.conclusion)" end')"
+                .headBranch == "main")] | first // {}')"
+            state="$(printf '%s' "$match" | jq -r \
+              'if .status == null then "missing" else "\(.status)|\(.conclusion)" end')"
             case "$state" in
-              completed\|success) exit 0 ;;
+              completed\|success)
+               run_id="$(printf '%s' "$match" | jq -r '.databaseId')"
+               jobs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${run_id}/jobs?per_page=100")"
+               required=(
+                 "Host release-foundation contracts"
+                 "Public CMSIS API compile and symbol smoke (host)"
+                 "Public CMSIS API compile and symbol smoke (arm-none-eabi-gcc)"
+                 "CMake standalone and nested semantics"
+               )
+               for name in "${required[@]}"; do
+                 count="$(printf '%s' "$jobs" | jq --arg name "$name" \
+                   '[.jobs[] | select(.name == $name and .conclusion == "success")] | length')"
+                 if [[ "$count" != "1" ]]; then
+                   echo "Required CI job did not pass for ${RELEASE_SHA}: ${name}" >&2
+                   exit 1
+                 fi
+               done
+               exit 0
+               ;;
               completed\|*) echo "CI failed: $state" >&2; exit 1 ;;
               *) echo "CI state ${state} (${attempt}/60)"; sleep 30 ;;
             esac
@@ -80,6 +99,7 @@ jobs:
     needs: validate
     runs-on: ubuntu-latest
     steps:
+      # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0

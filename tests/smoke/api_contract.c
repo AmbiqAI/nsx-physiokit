@@ -12,6 +12,7 @@
  * than silently validating against fake DSP.
  */
 
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -146,15 +147,19 @@ check_pk_hrv_compute_freq_metrics(void)
 {
     uint32_t rr[4];
     uint8_t mask[4];
-    hrv_fd_metrics_t metrics;
+    union {
+        max_align_t alignment;
+        uint8_t bytes[8];
+    } storage;
 
     memset(rr, SENTINEL_BYTE, sizeof(rr));
     memset(mask, 0, sizeof(mask));
-    memset(&metrics, SENTINEL_BYTE, sizeof(metrics));
+    memset(storage.bytes, SENTINEL_BYTE, sizeof(storage.bytes));
 
-    CHECK(pk_hrv_compute_freq_metrics_from_rr_intervals(rr, 4, mask, &metrics) == 1,
+    CHECK(pk_hrv_compute_freq_metrics_from_rr_intervals(
+              rr, 4, mask, (hrv_fd_metrics_t *)storage.bytes) == 1,
           "pk_hrv_compute_freq_metrics_from_rr_intervals must return 1 in v0.1.0");
-    CHECK(is_untouched(&metrics, sizeof(metrics)),
+    CHECK(is_untouched(storage.bytes, sizeof(storage.bytes)),
           "pk_hrv_compute_freq_metrics_from_rr_intervals must not write *metrics");
 }
 

@@ -25,6 +25,15 @@ headers.
 ATfE was present locally at qualification time and **was run**. It is not
 carried as unqualified.
 
+Public hosted CI independently checks the host and Arm GNU rows against the
+exact public CMSIS-DSP `v1.17.0` API baseline
+(`e366b0761557f07c759c9e238a44b3b10bb1914b`) and CMSIS Core `v6.2.0`
+(`6f0a58d01aa9bd2feba212097f9afe7acd991d52`). The release workflow inspects
+the exact main-commit CI run and requires the host contracts, both public API
+compile/symbol jobs, and CMake semantics job to pass. Armclang and ATfE evidence
+uses the exact private `helia-dsp v1.0.0` headers and is recorded from the local
+qualification run; it is not represented as a hosted CI result.
+
 Cortex-M55 is the qualification target because it is the widest instruction-set
 surface in the declared SoC list, so it exercises the MVE and FPU code paths
 that `helia-dsp` selects on. Compiling clean there does not by itself prove
@@ -36,6 +45,7 @@ correct numerical behavior on any core.
 | --- | --- |
 | `helia-dsp` | `v1.0.0` = `07a11b73f1181201edcaee9c9453b51dfecf4dcc` (`Include/arm_math.h`) |
 | CMSIS Core headers | `nsx-ambiq-sdk` `2eba24ad776096784764cbe91c8176b434dd3bdf` (`modules/nsx-cmsis-core/Include`) |
+| Public hosted API baseline | CMSIS-DSP `v1.17.0` = `e366b0761557f07c759c9e238a44b3b10bb1914b`; CMSIS Core `v6.2.0` = `6f0a58d01aa9bd2feba212097f9afe7acd991d52` |
 
 ## CMake integration
 

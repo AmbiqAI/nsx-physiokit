@@ -274,6 +274,21 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertIn("nsx-module.yaml", self.release)
         self.assertIn("CMakeLists.txt", self.release)
 
+    def test_release_requires_reproducible_hosted_qualification(self) -> None:
+        for job in (
+            "Host release-foundation contracts",
+            "Public CMSIS API compile and symbol smoke (host)",
+            "Public CMSIS API compile and symbol smoke (arm-none-eabi-gcc)",
+            "CMake standalone and nested semantics",
+        ):
+            self.assertIn(job, self.release)
+
+        self.assertIn("repository: ARM-software/CMSIS-DSP", self.ci)
+        self.assertIn("e366b0761557f07c759c9e238a44b3b10bb1914b", self.ci)
+        self.assertIn("repository: ARM-software/CMSIS_6", self.ci)
+        self.assertIn("6f0a58d01aa9bd2feba212097f9afe7acd991d52", self.ci)
+        self.assertNotIn("NSX_PHYSIOKIT_COMPILE_SMOKE", self.ci)
+
     def test_workflows_request_least_privilege(self) -> None:
         self.assertIn("permissions:\n  contents: read", self.ci)
         self.assertIn("contents: write", self.release)
