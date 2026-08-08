@@ -287,6 +287,12 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertIn("e366b0761557f07c759c9e238a44b3b10bb1914b", self.ci)
         self.assertIn("repository: ARM-software/CMSIS_6", self.ci)
         self.assertIn("6f0a58d01aa9bd2feba212097f9afe7acd991d52", self.ci)
+        self.assertIn("libnewlib-arm-none-eabi", self.ci)
+        self.assertIn("__GNUC_PYTHON__", self.ci)
+        self.assertIn(
+            "__GNUC_PYTHON__",
+            (ROOT / "tests/compile_symbol_smoke.sh").read_text(),
+        )
         self.assertNotIn("NSX_PHYSIOKIT_COMPILE_SMOKE", self.ci)
 
     def test_workflows_request_least_privilege(self) -> None:

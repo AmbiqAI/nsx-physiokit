@@ -34,6 +34,11 @@ compile/symbol jobs, and CMake semantics job to pass. Armclang and ATfE evidence
 uses the exact private `helia-dsp v1.0.0` headers and is recorded from the local
 qualification run; it is not represented as a hosted CI result.
 
+The hosted native build uses CMSIS-DSP's documented `__GNUC_PYTHON__` host
+mode, which preserves its public types while disabling Arm-only CMSIS Core
+intrinsics. The Arm GNU job installs Newlib explicitly so standard C headers are
+present in the bare-metal sysroot.
+
 Cortex-M55 is the qualification target because it is the widest instruction-set
 surface in the declared SoC list, so it exercises the MVE and FPU code paths
 that `helia-dsp` selects on. Compiling clean there does not by itself prove

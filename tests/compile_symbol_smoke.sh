@@ -36,12 +36,16 @@ test -f "$NSX_PHYSIOKIT_CMSIS_INCLUDE/cmsis_compiler.h"
 # Bash 3.2 (still the system shell on macOS) errors on "${empty[@]}" under
 # `set -u`, so the host arch flags are expanded with the ${arr[@]+...} guard
 # below rather than assumed non-empty.
-declare -a cc nm_candidates
+declare -a cc nm_candidates compile_defines
 declare -a arch_flags=()
+compile_defines=(-DDISABLEFLOAT16)
 case "$toolchain" in
     host)
         cc=("${CC:-cc}")
         arch_flags=()
+        # CMSIS-DSP's supported non-Arm host mode disables its CMSIS Core
+        # dependency and Arm intrinsics while preserving the public API types.
+        compile_defines+=(-D__GNUC_PYTHON__)
         nm_candidates=(nm llvm-nm)
         ;;
     arm-none-eabi-gcc)
@@ -95,7 +99,7 @@ objects=()
 for source in "$repo_root"/src/*.c; do
     object="$build_dir/$(basename "${source%.c}").o"
     "${cc[@]}" ${arch_flags[@]+"${arch_flags[@]}"} -std=c11 "${warning_flags[@]}" \
-        "${include_flags[@]}" -DDISABLEFLOAT16 -c "$source" -o "$object"
+        "${include_flags[@]}" "${compile_defines[@]}" -c "$source" -o "$object"
     objects+=("$object")
 done
 

@@ -50,7 +50,8 @@ jobs:
         if: ${{ matrix.toolchain == 'arm-none-eabi-gcc' }}
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y gcc-arm-none-eabi
+          sudo apt-get install --no-install-recommends -y \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi
       - name: Verify dependency commits and include roots
         shell: bash
         run: |
@@ -71,6 +72,7 @@ jobs:
     env:
       NSX_PHYSIOKIT_DSP_INCLUDE: ${{ github.workspace }}/.deps/CMSIS-DSP/Include
       NSX_PHYSIOKIT_CMSIS_INCLUDE: ${{ github.workspace }}/.deps/CMSIS_6/CMSIS/Core/Include
+      CFLAGS: -D__GNUC_PYTHON__
     steps:
       # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
