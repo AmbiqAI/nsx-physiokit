@@ -80,8 +80,17 @@ version; the workflow verifies that the checked-out commit is exactly
 `origin/main`, that `version.txt` matches the requested version, that
 `nsx-module.yaml` and `CMakeLists.txt` agree, that the version is valid semver,
 and that the exact commit already passed CI. It refuses to retarget an existing
-tag, creates an annotated `vMAJOR.MINOR.PATCH` tag, and uploads
+tag by default, creates an annotated `vMAJOR.MINOR.PATCH` tag, and uploads
 `nsx-physiokit-VERSION.tar.gz` plus its SHA-256 checksum.
+
+If archive or asset publication fails after the tag is created, rerun the
+workflow with `retry_existing_tag: true`. Retry is accepted only when the
+existing tag is annotated, its peeled commit is exactly the current qualified
+`main` commit, and its tag object is unchanged. The workflow never moves,
+deletes, or recreates a tag. Existing release notes are preserved; only the
+named archive and checksum assets are replaced (`gh release upload --clobber`).
+Archive creation and verification use files rather than pipelines so
+`pipefail`/SIGPIPE cannot turn a valid archive into a false failure.
 
 The workflow is the only supported publication path. Tags are immutable: a
 mistake is corrected with a new patch version, never by moving a tag.
