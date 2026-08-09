@@ -7,18 +7,26 @@ on:
         description: Version to publish, for example 0.1.0
         required: true
         type: string
+      retry_existing_tag:
+        description: Retry assets for an existing immutable tag targeting current main
+        required: false
+        default: false
+        type: boolean
 
 permissions:
-  contents: write
-  actions: read
+  contents: read
 
 jobs:
   validate:
     name: Validate exact main commit
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     outputs:
       tag: ${{ steps.release.outputs.tag }}
       sha: ${{ steps.release.outputs.sha }}
+      tag_object: ${{ steps.release.outputs.tag_object }}
     steps:
       # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -28,6 +36,7 @@ jobs:
         id: release
         env:
           RELEASE_VERSION: ${{ inputs.version }}
+          RETRY_EXISTING_TAG: ${{ inputs.retry_existing_tag }}
         shell: bash
         run: |
           set -euo pipefail
@@ -45,8 +54,16 @@ jobs:
 
           tag="v${version}"
           if git ls-remote --exit-code origin "refs/tags/${tag}" >/dev/null 2>&1; then
-            echo "Refusing to retarget existing immutable tag ${tag}" >&2
-            exit 1
+            if [[ "$RETRY_EXISTING_TAG" != "true" ]]; then
+              echo "Refusing to reuse existing immutable tag ${tag} without retry_existing_tag." >&2
+              exit 1
+            fi
+            git fetch --no-tags origin "refs/tags/${tag}:refs/tags/${tag}"
+            test "$(git cat-file -t "refs/tags/${tag}")" = "tag"
+            test "$(git rev-parse "refs/tags/${tag}^{commit}")" = "$(git rev-parse HEAD)"
+            echo "tag_object=$(git rev-parse "refs/tags/${tag}")" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag_object=" >> "$GITHUB_OUTPUT"
           fi
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -98,23 +115,33 @@ jobs:
     name: Publish immutable annotated tag and archive
     needs: validate
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       # actions/checkout v4.4.0 (releases/v4), pinned to an immutable commit.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           fetch-depth: 0
-      - name: Create annotated tag
+      - name: Create or verify annotated tag
         env:
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
           RELEASE_SHA: ${{ needs.validate.outputs.sha }}
+          EXPECTED_TAG_OBJECT: ${{ needs.validate.outputs.tag_object }}
         shell: bash
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$RELEASE_TAG" -m "Release $RELEASE_TAG" "$RELEASE_SHA"
-          git push origin "$RELEASE_TAG"
+          if git ls-remote --exit-code origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
+            git fetch --no-tags origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
+            test "$(git cat-file -t "refs/tags/${RELEASE_TAG}")" = "tag"
+            test "$(git rev-parse "refs/tags/${RELEASE_TAG}")" = "$EXPECTED_TAG_OBJECT"
+            test "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" = "$RELEASE_SHA"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$RELEASE_TAG" -m "Release $RELEASE_TAG" "$RELEASE_SHA"
+            git push origin "$RELEASE_TAG"
+          fi
       - name: Create source archive and checksum
         env:
           RELEASE_TAG: ${{ needs.validate.outputs.tag }}
@@ -125,13 +152,38 @@ jobs:
           git archive --format=tar.gz \
             --prefix="nsx-physiokit-${RELEASE_TAG#v}/" "$RELEASE_TAG" -o "$archive"
           sha256sum "$archive" > "${archive}.sha256"
-      - name: Upload source archive
-        # softprops/action-gh-release v2.6.2, pinned to an immutable commit.
-        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
-        with:
-          tag_name: ${{ needs.validate.outputs.tag }}
-          files: |
-            nsx-physiokit-${{ inputs.version }}.tar.gz
-            nsx-physiokit-${{ inputs.version }}.tar.gz.sha256
-          generate_release_notes: false
-          body_path: RELEASE.md
+          sha256sum --check "${archive}.sha256"
+          tar -tzf "$archive" > archive.list
+          grep -Fx "nsx-physiokit-${RELEASE_TAG#v}/LICENSE" archive.list
+          grep -Fx "nsx-physiokit-${RELEASE_TAG#v}/NOTICE" archive.list
+          grep -Fx "nsx-physiokit-${RELEASE_TAG#v}/RELEASE.md" archive.list
+      - name: Create or reuse release without changing notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_url="repos/${GITHUB_REPOSITORY}/releases/tags/${RELEASE_TAG}"
+          if gh api "$release_url" >/tmp/release.json; then
+            test "$(jq -r .tag_name /tmp/release.json)" = "$RELEASE_TAG"
+            test "$(jq -r .draft /tmp/release.json)" = "false"
+          else
+            grep -qF '"message": "Not Found"' /tmp/release.json || {
+              cat /tmp/release.json >&2
+              exit 1
+            }
+            gh release create "$RELEASE_TAG" --title "$RELEASE_TAG" \
+              --notes-file RELEASE.md --verify-tag
+          fi
+      - name: Upload release assets idempotently
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release upload "$RELEASE_TAG" \
+            "nsx-physiokit-${{ inputs.version }}.tar.gz" \
+            "nsx-physiokit-${{ inputs.version }}.tar.gz.sha256" --clobber

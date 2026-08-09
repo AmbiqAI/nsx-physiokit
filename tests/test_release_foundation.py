@@ -262,12 +262,29 @@ class ReleaseAutomationTests(unittest.TestCase):
 
     def test_release_creates_an_immutable_annotated_tag_with_checksum(self) -> None:
         self.assertIn("git tag -a", self.release)
-        self.assertIn("Refusing to retarget existing immutable tag", self.release)
+        self.assertIn("retry_existing_tag", self.release)
+        self.assertIn('default: false', self.release)
+        self.assertIn("Refusing to reuse existing immutable tag", self.release)
+        self.assertIn('git cat-file -t "refs/tags/${tag}"', self.release)
+        self.assertIn('git rev-parse "refs/tags/${tag}^{commit}"', self.release)
+        self.assertIn("EXPECTED_TAG_OBJECT", self.release)
         self.assertIn("git archive --format=tar.gz", self.release)
         self.assertIn("sha256sum", self.release)
+        self.assertIn("sha256sum --check", self.release)
+        self.assertIn("gh release upload", self.release)
+        self.assertIn("--clobber", self.release)
         self.assertIn("workflow_dispatch", self.release)
         self.assertNotIn("git tag -f", self.release)
         self.assertNotIn("push --force", self.release)
+        self.assertNotIn("git push origin --delete", self.release)
+
+    def test_retry_preserves_existing_release_notes_and_avoids_pipelines(self) -> None:
+        self.assertIn("--notes-file RELEASE.md", self.release)
+        self.assertIn("jq -r .tag_name", self.release)
+        self.assertIn("jq -r .draft", self.release)
+        self.assertIn("Create or reuse release without changing notes", self.release)
+        self.assertIn("tar -tzf \"$archive\" > archive.list", self.release)
+        self.assertNotRegex(self.release, r"git archive[\s\S]{0,300}\|")
 
     def test_release_validates_every_version_surface(self) -> None:
         self.assertIn("version.txt", self.release)
