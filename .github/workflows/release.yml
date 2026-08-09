@@ -41,7 +41,8 @@ jobs:
         run: |
           set -euo pipefail
           git fetch --no-tags origin main:refs/remotes/origin/main
-          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+          current_main_sha="$(git rev-parse origin/main)"
+          test "$(git rev-parse HEAD)" = "$current_main_sha"
 
           version="$(tr -d '[:space:]' < version.txt)"
           test "$version" = "$RELEASE_VERSION"
@@ -60,13 +61,17 @@ jobs:
             fi
             git fetch --no-tags origin "refs/tags/${tag}:refs/tags/${tag}"
             test "$(git cat-file -t "refs/tags/${tag}")" = "tag"
-            test "$(git rev-parse "refs/tags/${tag}^{commit}")" = "$(git rev-parse HEAD)"
+            release_sha="$(git rev-parse "refs/tags/${tag}^{commit}")"
+            git merge-base --is-ancestor "$release_sha" "$current_main_sha"
+            git show "${release_sha}:version.txt" > tag-version.txt
+            test "$(tr -d '[:space:]' < tag-version.txt)" = "$version"
             echo "tag_object=$(git rev-parse "refs/tags/${tag}")" >> "$GITHUB_OUTPUT"
           else
+            release_sha="$current_main_sha"
             echo "tag_object=" >> "$GITHUB_OUTPUT"
           fi
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "sha=${release_sha}" >> "$GITHUB_OUTPUT"
       - name: Run host contracts on the release commit
         run: python3 -m unittest discover -s tests -p 'test_*.py' -v
       - name: Wait for successful CI on the exact commit
@@ -130,13 +135,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
           if git ls-remote --exit-code origin "refs/tags/${RELEASE_TAG}" >/dev/null 2>&1; then
             git fetch --no-tags origin "refs/tags/${RELEASE_TAG}:refs/tags/${RELEASE_TAG}"
             test "$(git cat-file -t "refs/tags/${RELEASE_TAG}")" = "tag"
             test "$(git rev-parse "refs/tags/${RELEASE_TAG}")" = "$EXPECTED_TAG_OBJECT"
             test "$(git rev-parse "refs/tags/${RELEASE_TAG}^{commit}")" = "$RELEASE_SHA"
           else
+            test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git tag -a "$RELEASE_TAG" -m "Release $RELEASE_TAG" "$RELEASE_SHA"

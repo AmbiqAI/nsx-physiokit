@@ -85,10 +85,12 @@ tag by default, creates an annotated `vMAJOR.MINOR.PATCH` tag, and uploads
 
 If archive or asset publication fails after the tag is created, rerun the
 workflow with `retry_existing_tag: true`. Retry is accepted only when the
-existing tag is annotated, its peeled commit is exactly the current qualified
-`main` commit, and its tag object is unchanged. The workflow never moves,
-deletes, or recreates a tag. Existing release notes are preserved; only the
-named archive and checksum assets are replaced (`gh release upload --clobber`).
+existing tag is annotated, its peeled release commit is an ancestor of the
+current qualified `main`, carries the requested version, and its tag object is
+unchanged. Ordinary publication still targets the exact current `main`
+commit. The workflow never moves, deletes, or recreates a tag. Existing release
+notes are preserved; only the named archive and checksum assets are replaced
+(`gh release upload --clobber`).
 Archive creation and verification use files rather than pipelines so
 `pipefail`/SIGPIPE cannot turn a valid archive into a false failure.
 

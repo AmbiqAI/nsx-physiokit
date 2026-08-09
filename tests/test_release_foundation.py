@@ -267,6 +267,8 @@ class ReleaseAutomationTests(unittest.TestCase):
         self.assertIn("Refusing to reuse existing immutable tag", self.release)
         self.assertIn('git cat-file -t "refs/tags/${tag}"', self.release)
         self.assertIn('git rev-parse "refs/tags/${tag}^{commit}"', self.release)
+        self.assertIn("git merge-base --is-ancestor", self.release)
+        self.assertIn('git show "${release_sha}:version.txt"', self.release)
         self.assertIn("EXPECTED_TAG_OBJECT", self.release)
         self.assertIn("git archive --format=tar.gz", self.release)
         self.assertIn("sha256sum", self.release)
